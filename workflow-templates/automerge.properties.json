@@ -1,0 +1,5 @@
+{
+  "name": "Auto-merge",
+  "description": "Merge pull requests labelled automerge (opened by Claude Code) once every other check passes.",
+  "categories": ["Automation"]
+}

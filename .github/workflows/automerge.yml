@@ -1,0 +1,81 @@
+# Reusable: merges a pull request labelled `automerge` once every other check on it has passed.
+#
+# Decided 2026-12-20: pull requests opened by Claude Code sessions merge by themselves, into develop and main,
+# without review (Daniel is a one-person team). Sessions open them with Daniel's gh login, so only pull requests
+# whose author is in `authors` qualify; a label added to anyone else's pull request does nothing.
+#
+# Merged with the repository's GITHUB_TOKEN, not a GitHub App: a merge made with that token does not start the
+# push workflows on the target branch. The pull request's own checks already ran on the code, and no repository
+# deploys on push. Squash only (the repositories allow nothing else); the repository deletes the branch.
+#
+# Callers: .github/workflows/automerge.yml in each repository (template: workflow-templates/automerge.yml).
+name: Auto-merge (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      authors:
+        description: Space-separated logins whose pull requests may merge by themselves
+        type: string
+        default: Winst0nPy
+      timeout_minutes:
+        description: How long to wait for the other checks
+        type: number
+        default: 60
+
+jobs:
+  merge:
+    # Draft pull requests wait. main into develop is never merged here (see block-main-into-develop.yml).
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'automerge') &&
+      !github.event.pull_request.draft &&
+      !(github.event.pull_request.head.ref == 'main' && github.event.pull_request.base.ref == 'develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      AUTHORS: ${{ inputs.authors }}
+      TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+      OWN_WORKFLOW: ${{ github.workflow }}
+    steps:
+      - name: Check the author
+        run: |
+          if [[ " $AUTHORS " != *" $AUTHOR "* ]]; then
+            echo "::notice::Not merging: author $AUTHOR is not in '$AUTHORS'."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Wait for the other checks
+        if: env.SKIP != '1'
+        run: |
+          deadline=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+          sleep 20 # let the other workflows of this push register their checks
+          while :; do
+            checks=$(gh pr checks "$PR" -R "$REPO" --json name,bucket,workflow 2>/dev/null) || true
+            [[ -n "$checks" ]] || checks='[]'
+            others=$(jq --arg w "$OWN_WORKFLOW" '[.[] | select(.workflow != $w)]' <<<"$checks")
+            failed=$(jq -r '[.[] | select(.bucket == "fail" or .bucket == "cancel") | .name] | join(", ")' <<<"$others")
+            pending=$(jq '[.[] | select(.bucket == "pending")] | length' <<<"$others")
+            if [[ -n "$failed" ]]; then
+              echo "::error::Not merging: check(s) failed: $failed"
+              exit 1
+            fi
+            if (( pending == 0 )); then
+              echo "Other checks: $(jq length <<<"$others"), none pending or failed."
+              break
+            fi
+            if (( $(date +%s) > deadline )); then
+              echo "::error::Not merging: $pending check(s) still pending after $TIMEOUT_MINUTES minutes."
+              exit 1
+            fi
+            sleep 30
+          done
+
+      - name: Merge
+        if: env.SKIP != '1'
+        # --match-head-commit: refuse if someone pushed after the checks ran (that push starts a new run).
+        run: gh pr merge "$PR" -R "$REPO" --squash --match-head-commit "$HEAD_SHA"
