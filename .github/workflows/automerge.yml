@@ -6,7 +6,8 @@
 #
 # Merged with the repository's GITHUB_TOKEN, not a GitHub App: a merge made with that token does not start the
 # push workflows on the target branch. The pull request's own checks already ran on the code, and no repository
-# deploys on push. Squash only (the repositories allow nothing else); the repository deletes the branch.
+# deploys on push. Squash only (the repositories allow nothing else). GitHub's "delete branch on merge" does not act
+# on merges made by GITHUB_TOKEN, so the workflow deletes the head branch itself, except develop and main.
 #
 # Callers: .github/workflows/automerge.yml in each repository (template: workflow-templates/automerge.yml).
 name: Auto-merge (reusable)
@@ -37,6 +38,7 @@ jobs:
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
       AUTHOR: ${{ github.event.pull_request.user.login }}
       AUTHORS: ${{ inputs.authors }}
       TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
@@ -78,4 +80,9 @@ jobs:
       - name: Merge
         if: env.SKIP != '1'
         # --match-head-commit: refuse if someone pushed after the checks ran (that push starts a new run).
-        run: gh pr merge "$PR" -R "$REPO" --squash --match-head-commit "$HEAD_SHA"
+        run: |
+          gh pr merge "$PR" -R "$REPO" --squash --match-head-commit "$HEAD_SHA"
+          case "$HEAD_REF" in
+            develop | main) echo "Keeping $HEAD_REF." ;;
+            *) gh api -X DELETE "repos/$REPO/git/refs/heads/$HEAD_REF" && echo "Deleted branch $HEAD_REF." ;;
+          esac
