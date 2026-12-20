@@ -1,0 +1,32 @@
+name: Bug
+description: Something is broken or behaves wrong.
+type: Bug
+body:
+  - type: dropdown
+    id: holding
+    attributes:
+      label: Holding
+      description: Set the same value in the Holding field of the Project.
+      options:
+        - Cagliari Industries
+        - Termo Obras
+        - Ductar
+        - Nova Incrementa
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce

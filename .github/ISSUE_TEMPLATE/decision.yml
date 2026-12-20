@@ -1,0 +1,33 @@
+name: Decision
+description: A decision to make, with its options.
+type: Task
+labels: [decision]
+body:
+  - type: dropdown
+    id: holding
+    attributes:
+      label: Holding
+      description: Set the same value in the Holding field of the Project.
+      options:
+        - Cagliari Industries
+        - Termo Obras
+        - Ductar
+        - Nova Incrementa
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Each option with what it costs and what it gives.
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decision
+      description: Filled in when decided, with the date.
