@@ -1,6 +1,7 @@
 name: Bug
 description: Something is broken or behaves wrong.
 type: Bug
+projects: ["Cagliari-Industries/1"]
 body:
   - type: dropdown
     id: holding
