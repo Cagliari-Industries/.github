@@ -1,0 +1,29 @@
+# Merges pull requests labelled `automerge` (opened by Claude Code sessions) once every other check passes.
+# The logic is in automerge.yml, next to this file; this file only calls it. Like workflow-templates/automerge.yml,
+# under another name because the reusable workflow has that one here, and with another trigger.
+name: Auto-merge
+
+on:
+  # pull_request, not pull_request_target as in the template: GitHub does not start pull_request_target on a public
+  # repository unless an Actions policy allows it, and this repository must be public. With pull_request a branch of
+  # this repository gets the write access below; a fork gets a read-only token, so it could not merge anyway.
+  pull_request:
+    types: [opened, reopened, labeled, synchronize, ready_for_review]
+    branches: [develop, main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+concurrency:
+  group: automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  automerge:
+    # Forks are skipped here, so their pull requests show no failed run.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: Cagliari-Industries/.github/.github/workflows/automerge.yml@main
