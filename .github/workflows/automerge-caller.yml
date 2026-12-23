@@ -1,0 +1,25 @@
+# Merges pull requests labelled `automerge` (opened by Claude Code sessions) once every other check passes.
+# The logic is in automerge.yml, next to this file; this file only calls it. Same as workflow-templates/automerge.yml,
+# under another name because the reusable workflow has that one here.
+name: Auto-merge
+
+on:
+  # pull_request_target: runs from the base branch with write access and checks out no pull request code.
+  pull_request_target:
+    types: [opened, reopened, labeled, synchronize, ready_for_review]
+    branches: [develop, main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+  actions: read
+
+concurrency:
+  group: automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  automerge:
+    uses: Cagliari-Industries/.github/.github/workflows/automerge.yml@main
