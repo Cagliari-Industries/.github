@@ -9,6 +9,10 @@
 # deploys on push. Squash only (the repositories allow nothing else). GitHub's "delete branch on merge" does not act
 # on merges made by GITHUB_TOKEN, so the workflow deletes the head branch itself, except develop and main.
 #
+# Nor does GitHub close the issues linked with `Closes ...` after such a merge, even with `issues: write` (tested
+# 2026-12-25), so the last step closes them. It needs `issues: write` from the caller, and reaches only issues of the
+# same repository. Do not request the permission here: a caller that does not grant it would then fail to start.
+#
 # Callers: .github/workflows/automerge.yml in each repository (template: workflow-templates/automerge.yml).
 name: Auto-merge (reusable)
 
@@ -86,3 +90,14 @@ jobs:
             develop | main) echo "Keeping $HEAD_REF." ;;
             *) gh api -X DELETE "repos/$REPO/git/refs/heads/$HEAD_REF" && echo "Deleted branch $HEAD_REF." ;;
           esac
+
+      - name: Close the linked issues
+        if: env.SKIP != '1'
+        # Already merged: a problem here is a warning, not a failed run.
+        run: |
+          linked=$(gh pr view "$PR" -R "$REPO" --json closingIssuesReferences \
+            --jq '.closingIssuesReferences[].url') || echo "::warning::Could not read the issues linked to #$PR."
+          for url in $linked; do
+            gh issue close "$url" --comment "Closed by the merge of #$PR." ||
+              echo "::warning::Could not close $url: close it by hand (needs 'issues: write', same repository)."
+          done
