@@ -1,0 +1,27 @@
+name: Feature
+description: New functionality, or an idea for it.
+type: Feature
+projects: ["Cagliari-Industries/1"]
+body:
+  - type: dropdown
+    id: holding
+    attributes:
+      label: Holding
+      description: Set the same value in the Holding field of the Project.
+      options:
+        - Cagliari Industries
+        - Termo Obras
+        - Ductar
+        - Nova Incrementa
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when

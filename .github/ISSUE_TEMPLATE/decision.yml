@@ -1,6 +1,7 @@
 name: Decision
 description: A decision to make, with its options.
 type: Task
+projects: ["Cagliari-Industries/1"]
 labels: [decision]
 body:
   - type: dropdown

@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write # close the issues linked to the pull request
   checks: read
   statuses: read
   actions: read

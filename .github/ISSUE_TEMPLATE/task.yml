@@ -1,6 +1,7 @@
 name: Task
 description: A piece of work to do.
 type: Task
+projects: ["Cagliari-Industries/1"]
 body:
   - type: dropdown
     id: holding
