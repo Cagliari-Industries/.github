@@ -1,0 +1,43 @@
+# Closes any pull request from main into develop, and restores main if one is merged anyway.
+#
+# Why: "delete branch on merge" is on, and it deletes a pull request's source branch. In a pull request from main
+# into develop that is main. GitHub Free cannot protect branches in private repositories, so this is the guard.
+# Sync main into develop instead with `git merge origin/main` on develop and `git push origin develop`, or
+# through a sync/* branch made from main. Same file in every Cagliari-Industries repository (added 2026-12-14).
+name: Block main into develop
+
+on:
+  # pull_request_target runs the workflow from develop (the base) and checks out no pull request code.
+  pull_request_target:
+    types: [opened, reopened, edited, closed]
+    branches: [develop]
+
+permissions:
+  contents: write # restore main
+  pull-requests: write # close the pull request
+
+jobs:
+  block:
+    if: github.event.pull_request.head.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Close the pull request
+        if: github.event.action != 'closed'
+        run: |
+          gh pr close "$PR" -R "$REPO" --comment "Closed automatically: merging main into develop would delete main (delete branch on merge is on). Sync instead: on develop run \`git merge origin/main\` and \`git push origin develop\`, or open the pull request from a \`sync/*\` branch made from main."
+
+      - name: Restore main if the merge deleted it
+        if: github.event.action == 'closed' && github.event.pull_request.merged
+        run: |
+          sleep 15 # let GitHub delete the branch first
+          if gh api "repos/$REPO/git/ref/heads/main" >/dev/null 2>&1; then
+            echo "main still exists"
+          else
+            gh api "repos/$REPO/git/refs" -f ref=refs/heads/main -f sha="$HEAD_SHA"
+            echo "::warning::main was deleted by the merge of #$PR and has been restored at $HEAD_SHA"
+          fi
