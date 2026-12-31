@@ -23,7 +23,7 @@ on:
       authors:
         description: Space-separated logins whose pull requests may merge by themselves
         type: string
-        default: Winst0nPy
+        default: danielcagliari
       timeout_minutes:
         description: How long to wait for the other checks
         type: number
